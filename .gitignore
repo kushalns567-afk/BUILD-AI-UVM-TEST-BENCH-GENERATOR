@@ -23,3 +23,6 @@ sim_build/
 
 # Downloaded third-party UVM 1.2 library (17 MB)
 vendor/
+
+# Nested clone subfolder if present
+BUILD AI UVM TEST BENCH GENERATOR/
