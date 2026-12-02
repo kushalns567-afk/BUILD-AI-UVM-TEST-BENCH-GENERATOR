@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI UVM Testbench Generator Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">UVM</div>
+      <div>
+        <h1>AI UVM Testbench Generator</h1>
+        <p class="subtitle">IEEE 1800.2 UVM 1.2 Synthesizer • pyslang Elaborator • Icarus + pyuvm Simulator</p>
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <div id="toolPills" class="tool-pills"></div>
+      <button id="btnAiSettings" class="btn btn-ghost">AI Engine: <span id="aiModeLabel">Auto</span></button>
+      <button id="btnDownloadZip" class="btn btn-accent" disabled>Export ZIP</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: RTL Input & Generation Controls -->
+    <section class="panel left-panel">
+      <div class="panel-header">
+        <h2>1. RTL Design Under Test (DUT)</h2>
+        <div class="header-actions">
+          <label class="btn btn-sm btn-ghost upload-label">
+            Upload .sv/.v
+            <input id="fileUpload" type="file" accept=".sv,.v,.svh" hidden />
+          </label>
+          <button id="btnFormatRtl" class="btn btn-sm btn-ghost" title="Format with Verible">Format</button>
+        </div>
+      </div>
+
+      <div class="examples-bar">
+        <span class="label-muted">Benchmarks:</span>
+        <div id="exampleChips" class="chip-row"></div>
+      </div>
+
+      <div class="editor-wrap">
+        <textarea id="rtlInput" spellcheck="false" placeholder="Paste Verilog or SystemVerilog RTL module here..."></textarea>
+      </div>
+
+      <div class="controls-card">
+        <label class="field-label" for="userPrompt">Verification Goals & Constraints Prompt</label>
+        <textarea id="userPrompt" rows="2" placeholder="e.g., Stress full/empty boundaries, backpressure, reset recovery, and protocol corner cases..."></textarea>
+
+        <div class="control-row">
+          <div class="control-item">
+            <label class="field-label" for="numTx">Random Transactions: <strong id="numTxVal">64</strong></label>
+            <input id="numTx" type="range" min="16" max="256" step="8" value="64" />
+          </div>
+          <label class="checkbox-item">
+            <input id="chkSim" type="checkbox" checked />
+            <span>Live Simulation (iverilog + pyuvm)</span>
+          </label>
+          <label class="checkbox-item">
+            <input id="chkHeal" type="checkbox" checked />
+            <span>AI Self-Heal Loop</span>
+          </label>
+        </div>
+
+        <div class="cta-row">
+          <button id="btnAnalyze" class="btn btn-secondary">Analyze RTL</button>
+          <button id="btnGenerate" class="btn btn-primary">
+            <span class="spinner hidden" id="genSpinner"></span>
+            Generate &amp; Verify UVM TB
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Tabbed Verification Studio -->
+    <section class="panel right-panel">
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="arch">Architecture &amp; Plan</button>
+        <button class="tab-btn" data-tab="files">Generated UVM Files <span id="fileCountBadge" class="badge">0</span></button>
+        <button class="tab-btn" data-tab="sim">Sim &amp; Self-Heal <span id="simStatusBadge" class="badge">IDLE</span></button>
+        <button class="tab-btn" data-tab="waves">Waveforms (VCD)</button>
+        <button class="tab-btn" data-tab="cov">Coverage</button>
+      </div>
+
+      <!-- Tab 1: Architecture & Plan -->
+      <div id="tab-arch" class="tab-pane active">
+        <div id="archEmpty" class="empty-state">
+          <h3>Ready to Synthesize UVM 1.2 Verification</h3>
+          <p>Select a benchmark DUT or paste your own Verilog/SystemVerilog RTL, then click <strong>Analyze RTL</strong> or <strong>Generate &amp; Verify UVM TB</strong>.</p>
+        </div>
+        <div id="archContent" class="hidden">
+          <div class="kpi-grid" id="archKpis"></div>
+          <div class="card">
+            <h3>UVM 1.2 Testbench Topology</h3>
+            <div id="uvmDiagram" class="diagram-box"></div>
+          </div>
+          <div class="split-2">
+            <div class="card">
+              <h3>Extracted Ports &amp; Signal Roles</h3>
+              <div class="table-wrap"><table id="portsTable"><thead><tr><th>Port</th><th>Dir</th><th>Width</th><th>Role</th></tr></thead><tbody></tbody></table></div>
+            </div>
+            <div class="card">
+              <h3>AI Verification Scenarios &amp; SVA Plan</h3>
+              <div id="planSummary" class="plan-box"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Generated Files -->
+      <div id="tab-files" class="tab-pane">
+        <div class="files-layout">
+          <aside class="file-tree" id="fileTree"></aside>
+          <div class="code-viewer-wrap">
+            <div class="code-toolbar">
+              <div>
+                <strong id="activeFileName">No file selected</strong>
+                <span id="activeFileDesc" class="label-muted"></span>
+              </div>
+              <button id="btnCopyFile" class="btn btn-sm btn-ghost">Copy Code</button>
+            </div>
+            <pre id="codeViewer" class="code-viewer"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Simulation & Self-Heal -->
+      <div id="tab-sim" class="tab-pane">
+        <div id="simSummaryBanner" class="sim-banner">No simulation executed yet.</div>
+        <div class="split-2">
+          <div class="card">
+            <h3>Self-Healing &amp; Validation Pipeline</h3>
+            <div id="healTimeline" class="timeline"></div>
+          </div>
+          <div class="card">
+            <h3>Compiler &amp; Linter Diagnostics (pyslang + Verible)</h3>
+            <div id="diagList" class="diag-list"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Simulation Console Output (Icarus Verilog + pyuvm)</h3>
+          <pre id="simLog" class="console-box"></pre>
+        </div>
+      </div>
+
+      <!-- Tab 4: Waveforms (VCD) -->
+      <div id="tab-waves" class="tab-pane">
+        <div class="wave-toolbar">
+          <div class="wave-controls">
+            <button id="btnZoomIn" class="btn btn-sm btn-ghost">Zoom +</button>
+            <button id="btnZoomOut" class="btn btn-sm btn-ghost">Zoom -</button>
+            <button id="btnZoomFit" class="btn btn-sm btn-ghost">Fit All</button>
+            <button id="btnDownloadVcd" class="btn btn-sm btn-ghost" disabled>Download .VCD</button>
+          </div>
+          <div id="waveCursorInfo" class="cursor-info">Cursor: 0 ns</div>
+        </div>
+        <div class="wave-canvas-wrap" id="waveWrap">
+          <canvas id="waveCanvas"></canvas>
+        </div>
+      </div>
+
+      <!-- Tab 5: Coverage -->
+      <div id="tab-cov" class="tab-pane">
+        <div class="kpi-grid" id="covKpis"></div>
+        <div class="split-2">
+          <div class="card">
+            <h3>Signal Bit-Toggle Coverage (from VCD)</h3>
+            <div id="toggleBars" class="bars-list"></div>
+          </div>
+          <div class="card">
+            <h3>Functional Covergroup Bins</h3>
+            <div id="funcBins" class="bins-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- AI Settings Modal -->
+  <div id="aiModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="panel-header">
+        <h3>AI Provider Configuration</h3>
+        <button id="btnCloseModal" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="aiProvider">Provider</label>
+        <select id="aiProvider">
+          <option value="auto">Auto (Env LLM if set, else Smart AST Engine)</option>
+          <option value="offline_smart">Offline Smart AST + Protocol Synthesizer</option>
+          <option value="gemini">Google Gemini (google-genai)</option>
+          <option value="openai">OpenAI / Compatible</option>
+          <option value="ollama">Local Ollama (localhost:11434)</option>
+        </select>
+
+        <label class="field-label" for="aiModel">Model Name (optional)</label>
+        <input id="aiModel" type="text" placeholder="e.g., gemini-2.5-flash or gpt-4o-mini or qwen2.5-coder:7b" />
+
+        <label class="field-label" for="aiKey">API Key (optional, kept in browser memory only)</label>
+        <input id="aiKey" type="password" placeholder="Leave blank to use server environment variable or offline engine" />
+
+        <label class="field-label" for="aiBaseUrl">Custom Base URL (for Ollama / proxy)</label>
+        <input id="aiBaseUrl" type="text" placeholder="http://localhost:11434/v1" />
+
+        <button id="btnSaveAi" class="btn btn-primary" style="margin-top: 12px; width: 100%;">Apply Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+.venv/
+venv/
+
+# Secrets & environment
+.env
+.env.*
+
+# Generated runs & simulation artifacts
+generated_runs/
+sim_build/
+*.vcd
+*.fst
+*.vvp
+*.log
+
+# Downloaded third-party UVM 1.2 library (17 MB)
+vendor/
